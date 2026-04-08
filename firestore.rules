@@ -1,0 +1,123 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - role: string (admin, school, teacher)
+    //   - createdBy: string (UID)
+    //   - schoolId: string (for teachers)
+    //   - createdAt: timestamp
+    //
+    // Collection: meals
+    // Fields:
+    //   - date: string
+    //   - schoolId: string
+    //   - teacherId: string
+    //   - studentCount: number
+    //   - menuItem: string
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().role == 'admin') ||
+        request.auth.token.email == "maruti299@gmail.com"
+      );
+    }
+
+    function isSchool() {
+      return isAuthenticated() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+             getUserData().role == 'school';
+    }
+
+    function isTeacher() {
+      return isAuthenticated() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+             getUserData().role == 'teacher';
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // User Validation
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+             data.role in ['admin', 'school', 'teacher'] &&
+             data.email is string && data.email.size() < 100 &&
+             data.uid is string && data.uid.size() < 50 &&
+             (!('name' in data) || (data.name is string && data.name.size() < 100)) &&
+             (!('identifier' in data) || (data.identifier is string && data.identifier.size() < 50)) &&
+             (data.role == 'admin' || 'identifier' in data);
+    }
+
+    // Meal Validation
+    function isValidMeal(data) {
+      return data.keys().hasAll(['date', 'studentCount', 'menuItem', 'teacherId', 'schoolId']) &&
+             data.date is string && data.date.matches("^\\d{4}-\\d{2}-\\d{2}$") &&
+             data.studentCount is int && data.studentCount >= 0 &&
+             data.menuItem is string && data.menuItem.size() < 500 &&
+             data.teacherId is string && data.schoolId is string;
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (isOwner(userId) || isAdmin());
+      
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && (
+        isAdmin() || 
+        (isSchool() && request.resource.data.role == 'teacher' && request.resource.data.schoolId == request.auth.uid) ||
+        (request.auth.token.email == "maruti299@gmail.com" && userId == request.auth.uid)
+      );
+
+      allow update: if isAuthenticated() && (
+        isAdmin() || 
+        (isOwner(userId) && 
+         request.resource.data.role == resource.data.role && 
+         request.resource.data.uid == resource.data.uid &&
+         isValidUser(request.resource.data))
+      );
+      
+      allow delete: if isAdmin();
+    }
+
+    match /meals/{mealId} {
+      allow read: if isAuthenticated() && (
+        isAdmin() || 
+        (isSchool() && resource.data.schoolId == request.auth.uid) ||
+        (isTeacher() && resource.data.teacherId == request.auth.uid)
+      );
+      
+      allow create: if isAuthenticated() && isValidMeal(request.resource.data) && (
+        (isSchool() && request.resource.data.schoolId == request.auth.uid) || 
+        (isTeacher() && request.resource.data.teacherId == request.auth.uid && request.resource.data.schoolId == getUserData().schoolId)
+      );
+      
+      allow update: if isAuthenticated() && isValidMeal(request.resource.data) && (
+        isAdmin() || 
+        (isSchool() && resource.data.schoolId == request.auth.uid && request.resource.data.schoolId == resource.data.schoolId) ||
+        (isTeacher() && resource.data.teacherId == request.auth.uid && request.resource.data.teacherId == resource.data.teacherId)
+      );
+
+      allow delete: if isAuthenticated() && (
+        isAdmin() || 
+        (isSchool() && resource.data.schoolId == request.auth.uid)
+      );
+    }
+  }
+}

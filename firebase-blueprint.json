@@ -1,0 +1,43 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "System user (Admin, School, or Teacher)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "format": "email", "description": "User email" },
+        "name": { "type": "string", "description": "Display name" },
+        "role": { "type": "string", "enum": ["admin", "school", "teacher"], "description": "User role" },
+        "createdBy": { "type": "string", "description": "UID of the user who created this account" },
+        "schoolId": { "type": "string", "description": "Associated school ID (for teachers)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Account creation timestamp" }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "MealRecord": {
+      "title": "Meal Record",
+      "description": "Daily MDM record",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "format": "date", "description": "Record date" },
+        "schoolId": { "type": "string", "description": "School UID" },
+        "teacherId": { "type": "string", "description": "Teacher UID" },
+        "studentCount": { "type": "number", "description": "Number of students fed" },
+        "menuItem": { "type": "string", "description": "Food served" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["date", "schoolId", "studentCount"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles and roles"
+    },
+    "/meals/{mealId}": {
+      "schema": "MealRecord",
+      "description": "MDM meal records"
+    }
+  }
+}

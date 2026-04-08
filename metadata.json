@@ -1,0 +1,5 @@
+{
+  "name": "MDM App",
+  "description": "Mid Day Meal management application with Admin, School, and Teacher login hierarchy.",
+  "requestFramePermissions": []
+}
